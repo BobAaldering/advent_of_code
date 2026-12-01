@@ -33,6 +33,6 @@ def run_configuration(configuration: dict) -> None:
 
 
 if __name__ == '__main__':
-    advent_of_code_config = get_configuration("2025")
+    advent_of_code_config = get_configuration("2025", "2026")
 
     run_configuration(advent_of_code_config)

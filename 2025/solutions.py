@@ -130,7 +130,6 @@ def day_6(filename: str) -> tuple[int, int]:
         apply_operand = sum if operand == "+" else lambda numbers: reduce(operator.mul, numbers, 1)
 
         part_1 += apply_operand([int(s) for r in ["".join(c[i] for c in problem) for i in range(len(grid) - 1)] if (s := r.strip())])
-
         part_2 += apply_operand([int(n) for c in problem[::-1] if (n := c[:-1].replace(" ", ""))])
 
     return part_1, part_2
