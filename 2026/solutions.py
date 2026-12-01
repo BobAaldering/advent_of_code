@@ -3,7 +3,7 @@ from math import prod
 
 
 def day_1(filename: str) -> tuple[int, int]:
-    counts = Counter([int(x) for x in open(filename).read().splitlines()])
+    counts = Counter([int(data) for data in open(filename).read().splitlines()])
 
     part_1 = prod(n for n, _ in counts.most_common(3))
     part_2 = prod(n for n, _ in counts.most_common()[:-4:-1])
