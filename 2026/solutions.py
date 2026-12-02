@@ -9,3 +9,15 @@ def day_1(filename: str) -> tuple[int, int]:
     part_2 = prod(counts[:-4:-1])
 
     return part_1, part_2
+
+
+def day_2(filename: str) -> tuple[int, int]:
+    program = open(filename).read().strip()
+
+    colors = "roygbv"
+    part_1 = sum((colors.index(b) - colors.index(a)) % len(colors) or len(colors) for a, b in zip("r" + program, program))
+
+    colors = "rvbgyo"
+    part_2 = len(colors) * len(program) - max(colors.index(character) for character in program)
+
+    return part_1, part_2
