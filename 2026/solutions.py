@@ -1,4 +1,5 @@
 from collections import Counter
+from itertools import combinations
 from math import prod
 
 
@@ -19,5 +20,26 @@ def day_2(filename: str) -> tuple[int, int]:
 
     colors = "rvbgyo"
     part_2 = len(colors) * len(program) - max(colors.index(character) for character in program)
+
+    return part_1, part_2
+
+
+def day_3(filename: str) -> tuple[int, int]:
+    grid = open(filename).read().splitlines()
+    trees = {(x, y) for y, row in enumerate(grid) for x, cell in enumerate(row) if cell == "#"}
+
+    part_1 = sum(
+        (x + side, y) in trees
+        and (x, y + side) in trees
+        and (x + side, y + side) in trees
+        for x, y in trees
+        for side in range(1, min(len(grid[0]) - x, len(grid) - y))
+    )
+
+    part_2 = sum(
+        all(point in trees for point in ((x - dy, y + dx), (u - dy, v + dx))) + all(point in trees for point in ((x + dy, y - dx), (u + dy, v - dx)))
+        for (x, y), (u, v) in combinations(trees, 2)
+        for dx, dy in [(u - x, v - y)]
+    ) // 4
 
     return part_1, part_2
