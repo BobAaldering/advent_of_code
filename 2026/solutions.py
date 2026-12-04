@@ -43,3 +43,21 @@ def day_3(filename: str) -> tuple[int, int]:
     ) // 4
 
     return part_1, part_2
+
+
+def day_4(filename: str) -> tuple[int, int]:
+    barcodes = open(filename).read().splitlines()
+
+    def _minimum_instructions(barcode: str) -> int:
+        for size in range(1, len(barcode) + 1):
+            colors = {}
+
+            if all(color == "?" or colors.setdefault(index % size, color) == color for index, color in enumerate(barcode)):
+                return size
+
+        return len(barcode)
+
+    part_1 = sum(_minimum_instructions(barcode) for barcode in barcodes)
+    part_2 = _minimum_instructions("".join(barcodes))
+
+    return part_1, part_2
