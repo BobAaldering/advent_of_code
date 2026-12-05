@@ -1,6 +1,7 @@
+import re
 from collections import Counter
 from itertools import combinations
-from math import prod
+from math import prod, inf
 
 
 def day_1(filename: str) -> tuple[int, int]:
@@ -59,5 +60,56 @@ def day_4(filename: str) -> tuple[int, int]:
 
     part_1 = sum(_minimum_instructions(barcode) for barcode in barcodes)
     part_2 = _minimum_instructions("".join(barcodes))
+
+    return part_1, part_2
+
+
+def day_5(filename: str) -> tuple[int, int]:
+    buttons = re.findall(r"\[(.*?)]", open(filename).read())
+
+    def _press(n: int, b: str) -> int:
+        if b.isdigit():
+            return int(str(n) + b) if n else int(b)
+
+        if b.startswith("*"):
+            return n * int(b[1:])
+
+        if b.startswith("/"):
+            return n // int(b[1:])
+
+        if "->" in b:
+            a, c = b.split("->")
+            return int(str(n).replace(a, c))
+
+        if b == "oct":
+            return int(oct(n)[2:])
+
+        return n // 10  # Operation 'bksp'
+
+    def _reach(parsed_buttons: list[str], steps: int | float = inf, limit: int | float = inf) -> set[int]:
+        possible = {0}
+        current = {0}
+
+        # Use a 'BFS':
+        while current and steps > 0:
+            new = set()
+
+            for n in current:
+                for b in parsed_buttons:
+                    result = _press(n, b)
+                    if result > limit:
+                        result = n
+
+                    if result not in possible:
+                        new.add(result)
+
+            possible |= new
+            current = new
+            steps -= 1
+
+        return possible
+
+    part_1 = sum(_reach(buttons, steps=3))
+    part_2 = sum(_reach(buttons, limit=9999))
 
     return part_1, part_2
