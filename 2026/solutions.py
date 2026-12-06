@@ -1,7 +1,9 @@
 import re
 from collections import Counter
-from itertools import combinations
+from itertools import combinations, permutations, product
 from math import prod, inf
+from typing import Any
+import networkx as nx
 
 
 def day_1(filename: str) -> tuple[int, int]:
@@ -111,5 +113,65 @@ def day_5(filename: str) -> tuple[int, int]:
 
     part_1 = sum(_reach(buttons, steps=3))
     part_2 = sum(_reach(buttons, limit=9999))
+
+    return part_1, part_2
+
+
+def day_6(filename: str) -> tuple[int, tuple[int, tuple[int, int]]]:
+    graph = nx.Graph(
+        (node, neighbor)
+        for line in open(filename)
+        for node, neighbors in [line.strip().split("-")]
+        for neighbor in neighbors.split(",")
+    )
+
+    def _pos(n: str) -> tuple[int, int]:
+        da, db, de = (distances[x][n] for x in (a, b, e))
+
+        return (
+            (da + de - side) // 2,
+            (da + db - side) // 2,
+        )
+
+    def _orient(p: tuple[int, int]) -> tuple[Any, ...]:
+        anchors = {
+            "1": (47, 30),
+            "2": (29, 59),
+            "3": (56, 35)
+        }
+
+        for axes in permutations((0, 1)):
+            for signs in product((-1, 1), repeat=2):
+                transform = lambda p: tuple(signs[i] * p[axes[i]] for i in range(2))
+
+                offset = tuple(
+                    x - y
+                    for x, y in zip(anchors["1"], transform(_pos("1")))
+                )
+
+                if all(
+                    tuple(x + y for x, y in zip(transform(_pos(n)), offset)) == xy
+                    for n, xy in anchors.items()
+                ):
+                    return tuple(
+                        x + y for x, y in zip(transform(p), offset)
+                    )
+
+        raise ValueError("Could not determine grid orientation!")
+
+    corners = [n for n, degree in graph.degree if degree == 2]
+
+    distances = {
+        n: nx.single_source_shortest_path_length(graph, n)
+        for n in corners
+    }
+
+    a, c = max(combinations(corners, 2), key=lambda pair: distances[pair[0]][pair[1]])
+    b, e = (n for n in corners if n not in (a, c))
+
+    side = distances[a][b]
+
+    part_1 = next(n for n in graph if _pos(n) == (side // 2, side // 2))
+    part_2 = _orient(_pos("2026"))
 
     return part_1, part_2
