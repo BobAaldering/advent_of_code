@@ -1,7 +1,7 @@
 import re
 from collections import Counter
 from itertools import combinations, permutations, product
-from math import prod, inf
+from math import prod, inf, isqrt
 from typing import Any
 import networkx as nx
 
@@ -142,7 +142,7 @@ def day_6(filename: str) -> tuple[int, tuple[int, tuple[int, int]]]:
 
         for axes in permutations((0, 1)):
             for signs in product((-1, 1), repeat=2):
-                transform = lambda p: tuple(signs[i] * p[axes[i]] for i in range(2))
+                transform = lambda pos: tuple(signs[i] * pos[axes[i]] for i in range(2))
 
                 offset = tuple(
                     x - y
@@ -173,5 +173,27 @@ def day_6(filename: str) -> tuple[int, tuple[int, tuple[int, int]]]:
 
     part_1 = next(n for n in graph if _pos(n) == (side // 2, side // 2))
     part_2 = _orient(_pos("2026"))
+
+    return part_1, part_2
+
+
+
+def day_8(filename: str) -> tuple[str, str]:
+    data = dict(line.strip().split(": ") for line in open(filename))
+
+    def _generate_password(seed: str, password_start: int, password_length: int) -> str:
+        def _get_char(i: int) -> str:
+            while i >= len(seed):
+                x = i - len(seed)
+                step = (isqrt(8 * x + 1) + 1) // 2
+                offset = x - step * (step - 1) // 2
+                i = 2 * step - 2 - offset
+
+            return seed[i]
+
+        return "".join(_get_char(i) for i in range(password_start - 1, password_start + password_length - 1))
+
+    part_1 = _generate_password(data["Seed"], int(data["Password start"]), int(data["Password length"]))
+    part_2 = _generate_password(data["Seed"], int(data["Password start"]) + 100000000000000, int(data["Password length"]))
 
     return part_1, part_2
