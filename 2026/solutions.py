@@ -177,7 +177,6 @@ def day_6(filename: str) -> tuple[int, tuple[int, tuple[int, int]]]:
     return part_1, part_2
 
 
-
 def day_8(filename: str) -> tuple[str, str]:
     data = dict(line.strip().split(": ") for line in open(filename))
 
@@ -195,5 +194,39 @@ def day_8(filename: str) -> tuple[str, str]:
 
     part_1 = _generate_password(data["Seed"], int(data["Password start"]), int(data["Password length"]))
     part_2 = _generate_password(data["Seed"], int(data["Password start"]) + 100000000000000, int(data["Password length"]))
+
+    return part_1, part_2
+
+
+def day_11(filename: str) -> tuple[int, int]:
+    def _parse_instructions(lines):
+        return [
+            (
+                parts[1],
+                int(parts[2] if parts[0] == "acc" else parts[0]),
+                tuple(condition[0].replace("acc ", "").split()) if condition else None
+            )
+            for line in lines
+            for instruction, *condition in [line.split(" if ")]
+            for parts in [instruction.split(" = ")[1].split()]
+        ]
+
+    def _calculate_product_location(logistic_instructions, accumulator):
+        for operation, value, condition in logistic_instructions:
+            if condition:
+                operator, threshold = condition
+
+                if not eval(f"{accumulator} {operator} {threshold}"):
+                    continue
+
+            accumulator = accumulator + value if operation == "+" else value - accumulator
+
+        return accumulator
+
+    with open(filename) as file:
+        instructions = _parse_instructions(file.read().splitlines())
+
+    part_1 = _calculate_product_location(instructions, 2026)
+    part_2 = 0
 
     return part_1, part_2
