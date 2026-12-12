@@ -1,6 +1,7 @@
 import re
 from collections import Counter
-from itertools import combinations, permutations, product
+from dataclasses import dataclass
+from itertools import combinations, islice, permutations, product
 from math import prod, inf, isqrt
 from typing import Any
 import networkx as nx
@@ -230,3 +231,102 @@ def day_11(filename: str) -> tuple[int, int]:
     part_2 = 0
 
     return part_1, part_2
+
+
+def day_12(filename: str) -> tuple[int, None]:
+    @dataclass(frozen=True)
+    class Room:
+        recursive: tuple[str, ...]
+        mundane: tuple[str, ...]
+
+    def _parse_rooms(text: str) -> dict[str, Room]:
+        lines = iter(line.strip() for line in text.splitlines() if line.strip())
+        read_rooms = {}
+
+        for header in lines:
+            name = re.fullmatch(r'Room\s+"(.+)":', header).group(1)
+            first_row = next(lines)
+            recursive = (first_row, *islice(lines, len(first_row) - 1))
+            mundane = tuple(islice(lines, len(first_row)))
+            read_rooms[name] = Room(recursive, mundane)
+
+        return read_rooms
+
+    with open(filename) as file:
+        rooms = _parse_rooms(file.read())
+
+    directions = ((-1, 0), (0, 1), (1, 0), (0, -1))
+
+    def _doors(grid: tuple[str, ...]) -> dict:
+        edges = (
+            ((0, k) for k in range(len(grid))),
+            ((k, len(grid) - 1) for k in range(len(grid))),
+            ((len(grid) - 1, k) for k in range(len(grid))),
+            ((k, 0) for k in range(len(grid))),
+        )
+
+        return {
+            (side, offset): position
+            for side, positions in enumerate(edges)
+            for offset, position in enumerate(positions)
+            if grid[position[0]][position[1]] == "."
+        }
+
+    def _summarize(graph: nx.Graph, room_doors: dict) -> dict:
+        return {
+            (start, end): distances[target]
+            for start, source in room_doors.items()
+            for distances in [nx.single_source_dijkstra_path_length(graph, source, weight="weight")]
+            for end, target in room_doors.items()
+            if start < end and target in distances
+        }
+
+    def _mundane_paths(grid: tuple[str, ...]) -> dict:
+        graph = nx.grid_2d_graph(len(grid), len(grid))
+
+        graph.remove_nodes_from(
+            (r, c)
+            for r in range(len(grid))
+            for c in range(len(grid))
+            if grid[r][c] == "#"
+        )
+        nx.set_edge_attributes(graph, {edge: 1 for edge in graph.edges}, "weight")
+
+        return _summarize(graph, _doors(grid))
+
+    summaries = {name: _mundane_paths(room.mundane) for name, room in rooms.items()}  # Summaries retain only door-to-door distances, so expanded maps stay compact.
+    tile_width = len(rooms["T"].mundane)
+
+    def _expand(template: tuple[str, ...], room_summaries: dict) -> dict:
+        graph = nx.Graph()
+
+        for row, values in enumerate(template):
+            for column, room in enumerate(values):
+                for (a, b), distance in room_summaries[room].items():
+                    graph.add_edge((row, column, *a), (row, column, *b), weight=distance)
+
+        boundary = {}
+
+        for node in tuple(graph.nodes):
+            row, column, side, offset = node
+
+            if (row == 0, column == len(template) - 1, row == len(template) - 1, column == 0)[side]:
+                position = (column if side in (0, 2) else row) * tile_width + offset
+                boundary[node] = (side, position)
+
+            if side in (1, 2):
+                dr, dc = directions[side]
+                neighbor = (row + dr, column + dc, (side + 2) % 4, offset)
+
+                if neighbor in graph:
+                    graph.add_edge(node, neighbor, weight=1)
+
+        return _summarize(graph, {label: node for node, label in boundary.items()})
+
+    for _ in range(9):
+        summaries = {name: _expand(room.recursive, summaries) for name, room in rooms.items()}
+        tile_width *= len(rooms["T"].recursive)
+
+    part_1 = int(min(distance for (start, end), distance in summaries["T"].items() if {start[0], end[0]} == {1, 3}))
+
+    return part_1, None
