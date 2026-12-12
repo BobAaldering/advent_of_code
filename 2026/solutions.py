@@ -3,7 +3,7 @@ from collections import Counter
 from dataclasses import dataclass
 from itertools import combinations, islice, permutations, product
 from math import prod, inf, isqrt
-from typing import Any
+from typing import Any, Generator
 import networkx as nx
 
 
@@ -200,7 +200,7 @@ def day_8(filename: str) -> tuple[str, str]:
 
 
 def day_11(filename: str) -> tuple[int, int]:
-    def _parse_instructions(lines):
+    def _parse_instructions(lines: list[str]) -> list[tuple]:
         return [
             (
                 parts[1],
@@ -212,7 +212,7 @@ def day_11(filename: str) -> tuple[int, int]:
             for parts in [instruction.split(" = ")[1].split()]
         ]
 
-    def _calculate_product_location(logistic_instructions, accumulator):
+    def _calculate_product_location(logistic_instructions: list[tuple], accumulator: int) -> int:
         for operation, value, condition in logistic_instructions:
             if condition:
                 operator, threshold = condition
@@ -224,11 +224,50 @@ def day_11(filename: str) -> tuple[int, int]:
 
         return accumulator
 
+    def _merge_ranges(ranges: Generator) -> list:
+        ranges = sorted(ranges)
+        merged = []
+
+        for low, high in ranges:
+            if merged and low <= merged[-1][1] + 1:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], high))
+
+            else:
+                merged.append((low, high))
+
+        return merged
+
+    def _reverse_instruction(ranges: list, instruction: tuple) -> list:
+        operation, value, condition = instruction
+
+        inverse = lambda low, high: (low - value, high - value) if operation == "+" else (value - high, value - low)
+
+        if condition is None:
+            return [inverse(low, high) for low, high in ranges]
+
+        operator, threshold = condition
+        threshold = int(threshold)
+        applied_domain, skipped_domain = ((-inf, threshold - 1), (threshold, inf)) if operator == "<" else ((threshold + 1, inf), (-inf, threshold))
+
+        possible = []
+
+        sources = (ranges, [inverse(low, high) for low, high in ranges])
+        for source, domain in zip(sources, (skipped_domain, applied_domain)):
+            possible.extend((max(low, domain[0]), min(high, domain[1])) for low, high in source)
+
+        return _merge_ranges((low, high) for low, high in possible if low <= high)
+
     with open(filename) as file:
         instructions = _parse_instructions(file.read().splitlines())
 
     part_1 = _calculate_product_location(instructions, 2026)
-    part_2 = 0
+
+    possible_locations = [(2026, 2026)]
+
+    for instruction in reversed(instructions):
+        possible_locations = _reverse_instruction(possible_locations, instruction)
+
+    part_2 = sum(high - low + 1 for low, high in possible_locations)
 
     return part_1, part_2
 
