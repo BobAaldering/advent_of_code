@@ -5,6 +5,7 @@ from itertools import combinations, islice, permutations, product
 from math import prod, inf, isqrt
 from typing import Any, Generator
 import networkx as nx
+from sympy import Symbol, linsolve
 
 
 def day_1(filename: str) -> tuple[int, int]:
@@ -174,6 +175,76 @@ def day_6(filename: str) -> tuple[int, tuple[int, tuple[int, int]]]:
 
     part_1 = next(n for n in graph if _pos(n) == (side // 2, side // 2))
     part_2 = _orient(_pos("2026"))
+
+    return part_1, part_2
+
+
+def day_7(filename: str) -> tuple[tuple[int, int], tuple[int, int]]:
+    rules = []
+    names = set()
+
+    with open(filename) as file:
+        for line in file:
+            name, instruction = line.strip().split(" is ")
+            if instruction.startswith("at "):
+                value = tuple(map(int, instruction[3:].split(",")))
+                kind, dependencies = "absolute", ()
+
+            elif " from " in instruction:
+                offset, dependency = instruction.split(" from ")
+                value = tuple(map(int, offset.split(",")))
+                kind, dependencies = "relative", (dependency,)
+
+            else:
+                first, second = instruction.removeprefix("between ").split(" and ")
+                value = None
+                kind, dependencies = "between", (first, second)
+
+            rules.append((name, kind, dependencies, value))
+            names.update((name, *dependencies))
+
+    coordinates = {name: (Symbol(f"{name}_x"), Symbol(f"{name}_y")) for name in names}
+    graph = nx.Graph()
+    graph.add_nodes_from(names)
+
+    for name, _, dependencies, _ in rules:
+        graph.add_edges_from((name, dependency) for dependency in dependencies)
+
+    def _rule_equations(name: str, kind: str, dependencies: tuple, value: tuple | None) -> tuple:
+        x, y = coordinates[name]
+
+        if kind == "absolute":
+            assert value is not None
+            return x - value[0], y - value[1]
+
+        if kind == "relative":
+            assert value is not None
+            sx, sy = coordinates[dependencies[0]]
+            dx, dy = value
+
+            return x - sx - dx, y - sy - dy
+
+        (x1, y1), (x2, y2) = (coordinates[dependency] for dependency in dependencies)
+
+        return 2 * x - x1 - x2, 2 * y - y1 - y2
+
+    def _solve(target: str) -> tuple[int, int]:
+        component = nx.node_connected_component(graph, target)
+        variables = [coordinate for name in component for coordinate in coordinates[name]]
+        component_equations = [
+            equation
+            for name, kind, dependencies, value in rules
+            if name in component
+            for equation in _rule_equations(name, kind, dependencies, value)
+        ]
+
+        solution = next(iter(linsolve(component_equations, variables)))
+        x, y = (solution[variables.index(coordinate)] for coordinate in coordinates[target])
+
+        return int(x), int(y)
+
+    part_1 = _solve("SHOVEL")
+    part_2 = _solve("X")
 
     return part_1, part_2
 
