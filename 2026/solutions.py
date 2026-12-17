@@ -270,6 +270,73 @@ def day_8(filename: str) -> tuple[str, str]:
     return part_1, part_2
 
 
+def day_9(filename: str) -> tuple[int, int]:
+    with open(filename) as file:
+        grid = file.read().splitlines()
+
+    directions = {
+        "|": ((-1, 0), (1, 0)),
+        "-": ((0, -1), (0, 1)),
+        "F": ((1, 0), (0, 1)),
+        "7": ((1, 0), (0, -1)),
+        "L": ((-1, 0), (0, 1)),
+        "J": ((-1, 0), (0, -1)),
+    }
+    costs = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
+    shapes = {frozenset(offsets): shape for shape, offsets in directions.items()}
+    board = {
+        (row, column): {
+            (row + dr, column + dc) for dr, dc in directions.get(tile, ((-1, 0), (1, 0), (0, -1), (0, 1)))
+        }
+        for row, line in enumerate(grid)
+        for column, tile in enumerate(line)
+        if tile != "#"
+    }
+
+    def _deduce(remove_loops: bool) -> int:
+        connections = {position: neighbors.copy() for position, neighbors in board.items()}
+
+        while True:
+            previous = {position: neighbors.copy() for position, neighbors in connections.items()}
+
+            for position, neighbors in connections.items():
+                if len(neighbors) == 2:
+                    continue
+
+                connections[position] = {
+                    neighbor
+                    for neighbor in neighbors
+                    if neighbor in connections and position in connections[neighbor]
+                }
+                neighbors = connections[position]
+                fixed = {neighbor for neighbor in neighbors if len(connections[neighbor]) == 2}
+
+                if len(fixed) == 2:
+                    connections[position] = fixed
+
+                elif remove_loops and len(fixed) == 1:
+                    previous_position, endpoint = position, next(iter(fixed))
+
+                    while len(connections[endpoint]) == 2:
+                        previous_position, endpoint = endpoint, next(iter(connections[endpoint] - {previous_position}))
+
+                    connections[position].discard(endpoint)
+
+            if connections == previous:
+                break
+
+        return sum(
+            costs[shape] * (1 + row + 1000 * column)
+            for (row, column), neighbors in connections.items()
+            if (shape := shapes.get(frozenset((r - row, c - column) for r, c in neighbors))) is not None
+        )
+
+    part_1 = _deduce(remove_loops=False)
+    part_2 = _deduce(remove_loops=True)
+
+    return part_1, part_2
+
+
 def day_11(filename: str) -> tuple[int, int]:
     def _parse_instructions(lines: list[str]) -> list[tuple]:
         return [
